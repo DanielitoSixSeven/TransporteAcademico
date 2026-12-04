@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<style>
+  html, body, #mapa { margin: 0; height: 100%; width: 100%; font-family: sans-serif; }
+  #rutas { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; overflow-x: auto; z-index: 1; }
+  #rutas button { flex: none; border: 2px solid; border-radius: 20px; padding: 8px 14px; background: #fff; font-size: 14px; font-weight: bold; }
+  #aviso { display: none; position: absolute; top: 45%; left: 20px; right: 20px; text-align: center; background: #fff; padding: 14px; border-radius: 12px; z-index: 2; }
+  .parada { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 4px solid; box-sizing: border-box; }
+  .yo { width: 18px; height: 18px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 0 6px #0006; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<div id="rutas"></div>
+<div id="aviso">No se pudo cargar el mapa. Revisa tu conexión a internet.</div>
+<div id="mapa"></div>
+<script>
+// ===== EDITA AQUÍ TUS RUTAS (datos de ejemplo) =====
+// Cada punto es [latitud, longitud], como los copias de Google Maps.
+// "trazo" es el recorrido de la línea: agrega un punto en cada vuelta para que siga las calles.
+const RUTAS = [
+  {
+    nombre: "Línea 1", color: "#5B3FD0",
+    paradas: [
+      { nombre: "Campus Central", punto: [19.4326, -99.1332] },
+      { nombre: "Biblioteca", punto: [19.4356, -99.1312] },
+    ],
+    trazo: [[19.4326, -99.1332], [19.4345, -99.1335], [19.4356, -99.1312]],
+  },
+  {
+    nombre: "Línea 2", color: "#F5A623",
+    paradas: [
+      { nombre: "Campus Central", punto: [19.4326, -99.1332] },
+      { nombre: "Facultad de Ingeniería", punto: [19.4301, -99.1297] },
+    ],
+    trazo: [[19.4326, -99.1332], [19.4303, -99.1330], [19.4301, -99.1297]],
+  },
+];
+// ====================================================
+
+const aLngLat = ([lat, lng]) => [lng, lat];
+let mapa, marcadores = [], marcadorYo;
+
+function mostrarUbicacion(lat, lng) {
+  if (!mapa) return;
+  if (!marcadorYo) {
+    const el = document.createElement("div");
+    el.className = "yo";
+    marcadorYo = new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(mapa);
+  } else marcadorYo.setLngLat([lng, lat]);
+}
+
+// indice = -1 muestra todas las rutas
+function verRuta(indice) {
+  marcadores.forEach(m => m.remove());
+  marcadores = [];
+  const limites = new maplibregl.LngLatBounds();
+
+  RUTAS.forEach((ruta, i) => {
+    const visible = indice === -1 || indice === i;
+    mapa.setLayoutProperty("ruta" + i, "visibility", visible ? "visible" : "none");
+    if (!visible) return;
+    ruta.trazo.forEach(p => limites.extend(aLngLat(p)));
+    ruta.paradas.forEach(parada => {
+      const el = document.createElement("div");
+      el.className = "parada";
+      el.style.borderColor = ruta.color;
+      marcadores.push(new maplibregl.Marker({ element: el })
+        .setLngLat(aLngLat(parada.punto))
+        .setPopup(new maplibregl.Popup({ offset: 12 }).setText(parada.nombre + " - " + ruta.nombre))
+        .addTo(mapa));
+    });
+  });
+
+  mapa.fitBounds(limites, { padding: 60, maxZoom: 16 });
+
+  document.querySelectorAll("#rutas button").forEach((b, n) => {
+    const activo = n - 1 === indice;
+    b.style.background = activo ? b.style.borderColor : "#fff";
+    b.style.color = activo ? "#fff" : "#1F1A3D";
+  });
+}
+
+function crearBoton(texto, color, indice) {
+  const b = document.createElement("button");
+  b.textContent = texto;
+  b.style.borderColor = color;
+  b.onclick = () => verRuta(indice);
+  document.getElementById("rutas").appendChild(b);
+}
+
+try {
+  mapa = new maplibregl.Map({
+    container: "mapa",
+    style: "https://tiles.openfreemap.org/styles/liberty",
+    center: aLngLat(RUTAS[0].paradas[0].punto),
+    zoom: 15,
+  });
+
+  mapa.on("load", () => {
+    RUTAS.forEach((ruta, i) => {
+      mapa.addSource("ruta" + i, {
+        type: "geojson",
+        data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: ruta.trazo.map(aLngLat) } },
+      });
+      mapa.addLayer({
+        id: "ruta" + i, type: "line", source: "ruta" + i,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": ruta.color, "line-width": 5 },
+      });
+    });
+    crearBoton("Todas", "#1F1A3D", -1);
+    RUTAS.forEach((ruta, i) => crearBoton(ruta.nombre, ruta.color, i));
+    verRuta(-1);
+  });
+} catch (e) {
+  document.getElementById("aviso").style.display = "block";
+}
+</script>
+</body>
+</html>
