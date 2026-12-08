@@ -1,5 +1,5 @@
-using Microsoft.Maui.Controls.Shapes;
 using System.Text.Json;
+using Microsoft.Maui.Controls.Shapes;
 
 namespace TransporteAcademico.Pages;
 
@@ -22,12 +22,15 @@ public partial class HomePage : ContentPage
             using var lector = new StreamReader(stream);
             var texto = await lector.ReadToEndAsync();
 
-            // Nos quedamos con el JSON que va después de "const MIS_RUTAS ="
-            var json = texto[(texto.IndexOf('=') + 1)..].Trim().TrimEnd(';');
+            // El JSON va desde la primera "{" después de MIS_RUTAS hasta la última "}".
+            // Así no importan los comentarios ni el punto y coma.
+            var inicio = texto.IndexOf('{', texto.IndexOf("MIS_RUTAS", StringComparison.Ordinal));
+            var fin = texto.LastIndexOf('}');
+            var json = texto[inicio..(fin + 1)];
             using var doc = JsonDocument.Parse(json);
 
             var indice = 0;
-            foreach (var f in doc.RootElement.GetProperty("features").EnumerateArray())
+            foreach (var f in Figuras(doc.RootElement))
             {
                 if (f.GetProperty("geometry").GetProperty("type").GetString() != "LineString")
                     continue;
@@ -46,6 +49,21 @@ public partial class HomePage : ContentPage
         }
 
         MensajeVacio.IsVisible = ListaLineas.Children.Count == 0;
+    }
+
+    // Devuelve las figuras, aunque haya colecciones dentro de otras colecciones
+    private static IEnumerable<JsonElement> Figuras(JsonElement e)
+    {
+        if (e.TryGetProperty("features", out var lista))
+        {
+            foreach (var hijo in lista.EnumerateArray())
+                foreach (var f in Figuras(hijo))
+                    yield return f;
+        }
+        else if (e.TryGetProperty("geometry", out _))
+        {
+            yield return e;
+        }
     }
 
     private static string? Propiedad(JsonElement props, string nombre) =>

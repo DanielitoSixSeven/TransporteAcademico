@@ -21,7 +21,10 @@
 <script src="rutas.js"></script>
 <script>
 // Las rutas se editan en rutas.js. GeoJSON usa [longitud, latitud].
-const FIGURAS = typeof MIS_RUTAS === "undefined" ? [] : MIS_RUTAS.features;
+// Acepta también colecciones metidas dentro de otras colecciones
+const aplanar = x => !x ? [] : x.type === "FeatureCollection" ? x.features.flatMap(aplanar)
+  : x.type === "Feature" && x.geometry ? [x] : [];
+const FIGURAS = typeof MIS_RUTAS === "undefined" ? [] : aplanar(MIS_RUTAS);
 const PUNTOS = FIGURAS.filter(f => f.geometry.type === "Point");
 const COLORES = ["#5B3FD0", "#F5A623", "#2ECC71", "#E74C3C", "#1A73E8"];
 const RUTAS = FIGURAS.filter(f => f.geometry.type === "LineString").map((f, i) => {
