@@ -11,10 +11,8 @@
     <TabBar>
         <ShellContent Title="Inicio" Icon="home.png"
                       ContentTemplate="{DataTemplate pages:HomePage}" />
-        <ShellContent Title="Mapa" Icon="map.png"
+        <ShellContent Title="Mapa" Icon="map.png" Route="MapPage"
                       ContentTemplate="{DataTemplate pages:MapPage}" />
-        <ShellContent Title="Notificaciones" Icon="bell.png"
-                      ContentTemplate="{DataTemplate pages:NotificationsPage}" />
         <ShellContent Title="Perfil" Icon="user.png"
                       ContentTemplate="{DataTemplate pages:ProfilePage}" />
     </TabBar>

@@ -1,19 +1,44 @@
 using System.Globalization;
+using System.Text.Json;
 
 namespace TransporteAcademico.Pages;
 
+[QueryProperty(nameof(Ruta), "ruta")]
 public partial class MapPage : ContentPage
 {
+    // Nombre de la línea que eligió el usuario en Inicio
+    public string? Ruta { get; set; }
+
     public MapPage()
     {
         InitializeComponent();
-        MapaWeb.Navigated += async (_, _) => await MostrarUbicacionAsync();
+        MapaWeb.Navigated += async (_, _) =>
+        {
+            await SeleccionarRutaAsync();
+            await MostrarUbicacionAsync();
+        };
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        await SeleccionarRutaAsync();
         await MostrarUbicacionAsync();
+    }
+
+    private async Task SeleccionarRutaAsync()
+    {
+        if (string.IsNullOrEmpty(Ruta))
+            return;
+
+        try
+        {
+            await MapaWeb.EvaluateJavaScriptAsync($"seleccionarRuta({JsonSerializer.Serialize(Ruta)})");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"No se pudo seleccionar la ruta: {ex.Message}");
+        }
     }
 
     private async Task MostrarUbicacionAsync()
