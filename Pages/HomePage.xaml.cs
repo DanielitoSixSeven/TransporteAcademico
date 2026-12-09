@@ -1,5 +1,6 @@
-using System.Text.Json;
 using Microsoft.Maui.Controls.Shapes;
+using System.Globalization;
+using System.Text.Json;
 
 namespace TransporteAcademico.Pages;
 
@@ -36,7 +37,7 @@ public partial class HomePage : ContentPage
                     continue;
 
                 f.TryGetProperty("properties", out var props);
-                var nombre = Propiedad(props, "nombre") ?? $"Ruta {indice + 1}";
+                var nombre = Propiedad(props, "nombre") ?? Propiedad(props, "name") ?? $"Ruta {indice + 1}";
                 var color = Propiedad(props, "color") ?? Propiedad(props, "stroke") ?? Colores[indice % Colores.Length];
                 indice++;
 
@@ -66,6 +67,27 @@ public partial class HomePage : ContentPage
         }
     }
 
+    // Acepta "#RRGGBB" o "rgba(r, g, b, a)" como lo guarda geojson.io
+    private static Color LeerColor(string texto)
+    {
+        try
+        {
+            if (texto.StartsWith("rgb", StringComparison.OrdinalIgnoreCase))
+            {
+                var n = texto[(texto.IndexOf('(') + 1)..texto.IndexOf(')')]
+                    .Split(',')
+                    .Select(x => double.Parse(x.Trim(), CultureInfo.InvariantCulture))
+                    .ToArray();
+                return Color.FromRgb((int)n[0], (int)n[1], (int)n[2]);
+            }
+            return Color.FromArgb(texto);
+        }
+        catch
+        {
+            return Color.FromArgb("#5B3FD0");
+        }
+    }
+
     private static string? Propiedad(JsonElement props, string nombre) =>
         props.ValueKind == JsonValueKind.Object &&
         props.TryGetProperty(nombre, out var v) && v.ValueKind == JsonValueKind.String
@@ -87,7 +109,7 @@ public partial class HomePage : ContentPage
                 ColumnSpacing = 12,
                 Children =
                 {
-                    new Ellipse { Fill = Color.FromArgb(color), WidthRequest = 14, HeightRequest = 14, VerticalOptions = LayoutOptions.Center },
+                    new Ellipse { Fill = LeerColor(color), WidthRequest = 14, HeightRequest = 14, VerticalOptions = LayoutOptions.Center },
                     Columna(new VerticalStackLayout
                     {
                         Children =
